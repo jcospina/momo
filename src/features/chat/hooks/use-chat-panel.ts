@@ -10,7 +10,7 @@ import { momoIdempotencyKey } from '@utils/momo-mention';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { updateExpenses } from '@/lib/data/expenses/client';
 import {
-  getList as getChatHistory,
+  getHistoryPage,
   remove as removeChatMessage,
   send as sendChatMessage,
 } from '@/lib/data/messages/client';
@@ -117,7 +117,11 @@ export function useChatPanel({
     initialRecords: initialLines,
     enabled: isActive,
   });
-  const { invalidate: invalidateLines, seed: seedLines } = expenseLines;
+  const {
+    invalidate: invalidateLines,
+    seed: seedLines,
+    seedMany: seedManyLines,
+  } = expenseLines;
   const [pickErrors, setPickErrors] = useState<Record<string, boolean>>({});
 
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -400,7 +404,7 @@ export function useChatPanel({
     }
     setIsLoadingMore(true);
     try {
-      const batch = await getChatHistory({
+      const { messages: batch, expensesByMessageId } = await getHistoryPage({
         householdId: effectiveHouseholdId,
         cursor: { created_at: oldest.created_at, id: oldest.id },
         limit: HISTORY_PAGE_SIZE,
@@ -409,6 +413,9 @@ export function useChatPanel({
         setHasMore(false);
         return;
       }
+      // Lines first, in the same update, so older tickets never render
+      // without them (and never look like they are being added again).
+      seedManyLines(batch, expensesByMessageId);
       mergeFromSync(batch);
       if (batch.length < HISTORY_PAGE_SIZE) {
         setHasMore(false);
@@ -426,6 +433,7 @@ export function useChatPanel({
     mergeFromSync,
     scope,
     scopedMessages,
+    seedManyLines,
   ]);
 
   const composer = useComposer({ onSend: handleSend });

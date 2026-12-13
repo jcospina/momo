@@ -22,7 +22,13 @@ import type { ComponentProps, ReactNode } from 'react';
 import { memberColorVar, memberInkVar } from '@/lib/theme/color-vars';
 import { formatDayLabel, formatTime, formatTotals } from './chat-format';
 import styles from './color-tickets.module.css';
-import { AddingTicket, ColorTicket, OopsTicket, UnsentTicket } from './ticket';
+import {
+  AddingTicket,
+  ColorTicket,
+  LoadingTicket,
+  OopsTicket,
+  UnsentTicket,
+} from './ticket';
 
 /** Which body a message renders as. Pure, so it can be tested on its own. */
 export type RowKind =
@@ -333,9 +339,11 @@ export function ChatRow({
         </MomoBubble>
       );
       break;
-    case 'sending':
     case 'loading-ticket':
-      if (kind === 'loading-ticket' || looksLikeExpense(message.content)) {
+      body = <LoadingTicket message={message} menu={ticketMenu} />;
+      break;
+    case 'sending':
+      if (looksLikeExpense(message.content)) {
         body = <AddingTicket message={message} />;
       } else {
         isPlain = true;

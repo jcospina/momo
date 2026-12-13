@@ -50,7 +50,7 @@ function formatLineAmount(line: ExpenseLine): string {
   return `${sign}${formatCurrencyAmount(line.amountMinor, line.currency)}`;
 }
 
-type LabelTone = 'ask' | 'error' | 'pulse' | 'empty';
+type LabelTone = 'ask' | 'error' | 'pulse' | 'empty' | 'loading';
 
 /** Small pill in a ticket's corner: a dot plus a word or two. */
 function TicketLabel({
@@ -105,7 +105,7 @@ export function CategoryLabel({
 
 type TicketShellProps = {
   message: ChatMessage;
-  tone?: 'adding' | 'ask' | 'oops' | 'unsent';
+  tone?: 'adding' | 'loading' | 'ask' | 'oops' | 'unsent';
   category?: ExpenseCategory | null;
   label: ReactNode;
   menu?: ReactNode;
@@ -126,7 +126,11 @@ function TicketShell({
 }: TicketShellProps) {
   const locale = useLocale();
   return (
-    <article className={styles.ticket} data-tone={tone}>
+    <article
+      className={styles.ticket}
+      data-tone={tone}
+      aria-busy={tone === 'loading' || undefined}
+    >
       <div
         ref={paperRef}
         className={styles['ticket__paper']}
@@ -211,6 +215,34 @@ export function AddingTicket({ message }: { message: ChatMessage }) {
           {t('addingAria', { content: message.content })}
         </span>
       </TicketQuote>
+    </TicketShell>
+  );
+}
+
+/**
+ * Already saved, with its lines still on the way. Shows what was typed and a
+ * blank category pill: it must not read as "Adding it…", which means a send
+ * that hasn't been saved yet.
+ */
+export function LoadingTicket({
+  message,
+  menu,
+}: {
+  message: ChatMessage;
+  menu?: ReactNode;
+}) {
+  return (
+    <TicketShell
+      message={message}
+      tone="loading"
+      menu={menu}
+      label={
+        <TicketLabel tone="loading">
+          <span className={styles['label__blank']} aria-hidden />
+        </TicketLabel>
+      }
+    >
+      <TicketQuote>{message.content}</TicketQuote>
     </TicketShell>
   );
 }

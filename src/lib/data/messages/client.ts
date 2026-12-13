@@ -6,10 +6,12 @@ import {
   subscribeToHouseholdChat,
   subscribeToPersonalChat,
 } from '@helpers/chat/chat-realtime';
+import type { ExpenseRecord } from '@lib-types/expenses';
 import { isChatMessageArray } from '@utils/chat-message';
 
 import type {
   GetHistory,
+  GetHistoryPage,
   GetSince,
   Remove,
   Send,
@@ -20,7 +22,18 @@ import type {
 const DEFAULT_HISTORY_LIMIT = 30;
 const DEFAULT_SYNC_LIMIT = 100;
 
-export const getList: GetHistory = async ({
+function isExpensesByMessageId(
+  value: unknown,
+): value is Record<string, ExpenseRecord[]> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every(Array.isArray)
+  );
+}
+
+export const getHistoryPage: GetHistoryPage = async ({
   householdId = null,
   cursor,
   limit = DEFAULT_HISTORY_LIMIT,
@@ -41,7 +54,10 @@ export const getList: GetHistory = async ({
     throw new Error(`chat_history_failed_${res.status}`);
   }
 
-  const data = (await res.json()) as { messages?: unknown };
+  const data = (await res.json()) as {
+    messages?: unknown;
+    expensesByMessageId?: unknown;
+  };
   if (!isChatMessageArray(data.messages)) {
     console.warn('[chat] history invalid payload', {
       household_id: householdId,
@@ -49,10 +65,21 @@ export const getList: GetHistory = async ({
       limit,
       body: data,
     });
-    return [];
+    return { messages: [], expensesByMessageId: {} };
   }
 
-  return data.messages;
+  return {
+    messages: data.messages,
+    // Missing or malformed lines are not fatal: the chat loads them itself.
+    expensesByMessageId: isExpensesByMessageId(data.expensesByMessageId)
+      ? data.expensesByMessageId
+      : {},
+  };
+};
+
+export const getList: GetHistory = async input => {
+  const { messages } = await getHistoryPage(input);
+  return messages;
 };
 
 export const getSince: GetSince = async ({

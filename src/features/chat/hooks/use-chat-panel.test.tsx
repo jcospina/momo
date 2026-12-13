@@ -34,9 +34,10 @@ jest.mock('./use-household-sync', () => ({
 }));
 
 const sendChatMessageMock = jest.fn();
+const getHistoryPageMock = jest.fn();
 jest.mock('@/lib/data/messages/client', () => ({
   __esModule: true,
-  getList: jest.fn(),
+  getHistoryPage: (...args: unknown[]) => getHistoryPageMock(...args),
   remove: jest.fn(),
   send: (...args: unknown[]) => sendChatMessageMock(...args),
 }));
@@ -353,5 +354,36 @@ describe('useChatPanel — expense lines', () => {
     expect(result.current.messages[0].status).toBe('needs_category');
     expect(result.current.pickErrors['srv-1']).toBe(true);
     warn.mockRestore();
+  });
+
+  it('shows older tickets with the lines that come with their page', async () => {
+    // A full first page, so there is more history to load.
+    const firstPage = Array.from({ length: 30 }, (_, index) =>
+      buildMessage({
+        id: `srv-new-${String(index).padStart(2, '0')}`,
+        created_at: `2026-05-14T00:${String(index).padStart(2, '0')}:00.000Z`,
+      }),
+    );
+    const older = buildMessage({
+      id: 'srv-old',
+      content: 'thing for mom 45',
+      expense_count: 1,
+      created_at: '2026-05-13T00:00:00.000Z',
+    });
+    getHistoryPageMock.mockResolvedValue({
+      messages: [older],
+      expensesByMessageId: {
+        'srv-old': [buildRecord({ chat_message_id: 'srv-old' })],
+      },
+    });
+    const { result } = renderPanel(firstPage);
+
+    await act(async () => {
+      await result.current.loadOlder();
+    });
+
+    expect(result.current.messages[0].id).toBe('srv-old');
+    expect(result.current.linesByMessageId.get('srv-old')).toHaveLength(1);
+    expect(getExpensesByMessageIdsMock).not.toHaveBeenCalled();
   });
 });

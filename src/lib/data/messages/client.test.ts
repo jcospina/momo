@@ -8,7 +8,14 @@ import {
 } from '@helpers/chat/chat-realtime';
 import type { ChatMessage } from '@lib-types/chat';
 
-import { getList, getSince, remove, send, subscribe } from './client';
+import {
+  getHistoryPage,
+  getList,
+  getSince,
+  remove,
+  send,
+  subscribe,
+} from './client';
 
 jest.mock('@actions/chat-messages', () => ({
   sendChatMessage: jest.fn(),
@@ -77,6 +84,30 @@ describe('data/messages/client facade', () => {
       }),
     );
     expect(result).toEqual([message]);
+  });
+
+  it('reads a history page with its expense lines', async () => {
+    const lines = { m1: [{ id: 'line-1', chat_message_id: 'm1' }] };
+    global.fetch = jest.fn(async () =>
+      makeResponse({ messages: [message], expensesByMessageId: lines }),
+    ) as unknown as typeof fetch;
+
+    const page = await getHistoryPage({
+      householdId: null,
+      cursor: { created_at: '2026-03-17T00:00:00.000Z', id: 'm0' },
+    });
+
+    expect(page).toEqual({ messages: [message], expensesByMessageId: lines });
+  });
+
+  it('keeps a history page whose lines are missing or malformed', async () => {
+    global.fetch = jest.fn(async () =>
+      makeResponse({ messages: [message], expensesByMessageId: 'nope' }),
+    ) as unknown as typeof fetch;
+
+    const page = await getHistoryPage({ householdId: null });
+
+    expect(page).toEqual({ messages: [message], expensesByMessageId: {} });
   });
 
   it('reads incremental sync via /api/chat-sync', async () => {

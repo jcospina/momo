@@ -34,6 +34,15 @@ export type UseExpenseLinesResult = {
   linesByMessageId: ReadonlyMap<string, ExpenseLine[]>;
   /** Stores lines that arrived with a message (e.g. the sender's own send). */
   seed: (message: ChatMessage, records: ExpenseRecord[]) => void;
+  /**
+   * Stores lines that arrived with a batch of messages (e.g. a page of
+   * history). Messages missing from `recordsById` are left to load on their
+   * own.
+   */
+  seedMany: (
+    messages: ChatMessage[],
+    recordsById: Record<string, ExpenseRecord[]>,
+  ) => void;
   /** Re-fetches these messages' lines even if they look current. */
   invalidate: (messageIds: string[]) => void;
   /** Shows a category before the server confirms it. */
@@ -42,14 +51,15 @@ export type UseExpenseLinesResult = {
   clearOverlay: (lineId: string) => void;
 };
 
-function buildInitialEntries(
+/** Entries for the messages whose lines are in `recordsById`. */
+function buildEntries(
   messages: ChatMessage[],
-  initialRecords: Record<string, ExpenseRecord[]> | undefined,
+  recordsById: Record<string, ExpenseRecord[]> | undefined,
 ): Map<string, Entry> {
   const entries = new Map<string, Entry>();
-  if (!initialRecords) return entries;
+  if (!recordsById) return entries;
   for (const message of messages) {
-    const records = initialRecords[message.id];
+    const records = recordsById[message.id];
     if (!records || !expectsLines(message)) continue;
     entries.set(message.id, {
       lines: toExpenseLines(records, message.content),
@@ -75,7 +85,7 @@ export function useExpenseLines({
   enabled,
 }: UseExpenseLinesArgs): UseExpenseLinesResult {
   const [entries, setEntries] = useState<ReadonlyMap<string, Entry>>(() =>
-    buildInitialEntries(messages, initialRecords),
+    buildEntries(messages, initialRecords),
   );
   const [overlay, setOverlay] = useState<ReadonlyMap<string, ExpenseCategory>>(
     () => new Map(),
@@ -231,6 +241,15 @@ export function useExpenseLines({
     });
   }, []);
 
+  const seedMany = useCallback(
+    (messages: ChatMessage[], recordsById: Record<string, ExpenseRecord[]>) => {
+      const seeded = buildEntries(messages, recordsById);
+      if (seeded.size === 0) return;
+      setEntries(prev => new Map([...prev, ...seeded]));
+    },
+    [],
+  );
+
   const invalidate = useCallback(
     (messageIds: string[]) => {
       for (const id of messageIds) failedRef.current.delete(id);
@@ -271,5 +290,12 @@ export function useExpenseLines({
     return result;
   }, [entries, overlay]);
 
-  return { linesByMessageId, seed, invalidate, overlayCategory, clearOverlay };
+  return {
+    linesByMessageId,
+    seed,
+    seedMany,
+    invalidate,
+    overlayCategory,
+    clearOverlay,
+  };
 }

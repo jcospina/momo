@@ -220,6 +220,36 @@ describe('ChatPanel — tickets', () => {
     expect(screen.getByText('Riley')).toBeInTheDocument();
   });
 
+  it('shows a saved expense whose lines are loading without "Adding it…"', () => {
+    const message = buildMessage({
+      content: 'thai orchid 55.70',
+      expense_count: 1,
+    });
+    // No lines yet: an older page whose lines are still on the way.
+    setPanelState({ messages: [message] });
+    renderPanel();
+
+    const ticket = screen.getByRole('article');
+    expect(ticket).toHaveAttribute('aria-busy', 'true');
+    expect(within(ticket).getByText('thai orchid 55.70')).toBeInTheDocument();
+    expect(screen.queryByText('Adding it…')).toBeNull();
+    // It is saved, so it can still be edited or deleted.
+    expect(
+      within(ticket).getByRole('button', { name: 'Message actions' }),
+    ).toBeInTheDocument();
+  });
+
+  it('still shows "Adding it…" while a new expense is being saved', () => {
+    setPanelState({
+      messages: [
+        buildMessage({ id: 'tmp-1', content: 'coffee 4', status: 'pending' }),
+      ],
+    });
+    renderPanel();
+
+    expect(screen.getByText('Adding it…')).toBeInTheDocument();
+  });
+
   it('offers a retry for a message that never reached the server', () => {
     const message = buildMessage({
       id: 'tmp-1',

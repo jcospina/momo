@@ -84,6 +84,17 @@ Older messages are loaded through `POST /api/chat-history` with cursor paginatio
 
 - Default page limit: **30**
 - Max page limit: **100**
+- The response is `{ messages, expensesByMessageId }`: each page carries the
+  expense lines of its user messages with expenses, read with the same
+  batched query the home page uses. The client facade `getHistoryPage`
+  returns both; `getList` still returns only the messages.
+- `loadOlder` seeds those lines in the same update that merges the page, so
+  older tickets render filled in. If the lines read fails the route returns
+  `{}` and `useExpenseLines` loads them on its own.
+- A saved message whose lines are still loading renders as a neutral
+  loading ticket (its text and a blank category pill, `aria-busy`). The
+  "Adding it…" ticket is only for sends the server has not saved yet
+  (`tmp-*` rows and `pending` messages).
 
 ## Feature Hooks
 

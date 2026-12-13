@@ -121,6 +121,29 @@ describe('useExpenseLines', () => {
     expect(result.current.linesByMessageId.has('m-2')).toBe(true);
   });
 
+  it('stores lines seeded with a page and fetches only the rest', async () => {
+    respondWithLines();
+    const page = [message('m-1'), message('m-2')];
+    const { result, rerender } = renderHook(
+      ({ messages }) => useExpenseLines({ messages, enabled: true }),
+      { initialProps: { messages: [] as ChatMessage[] } },
+    );
+
+    act(() => {
+      result.current.seedMany(page, { 'm-1': [record('m-1')] });
+    });
+    rerender({ messages: page });
+    await flushBatch();
+
+    expect(result.current.linesByMessageId.get('m-1')?.[0].category).toBe(
+      'dining',
+    );
+    expect(getExpensesByMessageIdsMock).toHaveBeenCalledTimes(1);
+    expect(getExpensesByMessageIdsMock).toHaveBeenCalledWith({
+      messageIds: ['m-2'],
+    });
+  });
+
   it('splits large loads into chunks of 100', async () => {
     respondWithLines();
     const messages = Array.from({ length: 150 }, (_, i) => message(`m-${i}`));

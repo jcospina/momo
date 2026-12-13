@@ -1,5 +1,8 @@
 import { createSupabaseServerClient } from '@lib-supabase/server';
+import type { ChatMessage } from '@lib-types/chat';
+import type { ExpenseRecord } from '@lib-types/expenses';
 import { NextResponse } from 'next/server';
+import { getExpensesByMessageIds } from '@/lib/data/expenses/server';
 import { getHistory } from '@/lib/data/messages/server';
 
 type HistoryRequest = {
@@ -11,6 +14,27 @@ type HistoryRequest = {
 
 const DEFAULT_LIMIT = 30;
 const MAX_LIMIT = 100;
+
+/**
+ * The page's tickets come with their lines, so older messages render filled
+ * in instead of waiting on a second request. A failed read returns no lines
+ * and the client loads them itself.
+ */
+async function loadExpenseLines(
+  messages: ChatMessage[],
+): Promise<Record<string, ExpenseRecord[]>> {
+  const ids = messages
+    .filter(message => message.author_kind === 'user')
+    .filter(message => message.expense_count > 0)
+    .map(message => message.id);
+  if (ids.length === 0) {
+    return {};
+  }
+  const { expensesByMessageId, errorCode } = await getExpensesByMessageIds({
+    messageIds: ids,
+  });
+  return errorCode ? {} : expensesByMessageId;
+}
 
 export async function POST(request: Request) {
   const payload = (await request.json()) as HistoryRequest;
@@ -43,8 +67,10 @@ export async function POST(request: Request) {
     options: { supabase },
   });
 
+  const expensesByMessageId = await loadExpenseLines(messages);
+
   return NextResponse.json(
-    { messages },
+    { messages, expensesByMessageId },
     {
       status: 200,
       headers: { 'Cache-Control': 'no-store' },

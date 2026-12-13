@@ -5,6 +5,7 @@ import type {
   SendChatMessageResult,
   SendMomoMessageResult,
 } from '@lib-types/chat';
+import type { ExpenseRecord } from '@lib-types/expenses';
 import type { RealtimeClient, SupabaseClient } from '@supabase/supabase-js';
 
 export type MessageQueryOptions = {
@@ -91,6 +92,20 @@ export type SubscribeInput = PersonalSubscribeInput | HouseholdSubscribeInput;
 export type GetList = (input: MessageListInput) => Promise<ChatMessage[]>;
 
 export type GetHistory = (input: MessageHistoryInput) => Promise<ChatMessage[]>;
+
+/** One page of older messages with their expense lines. */
+export type HistoryPage = {
+  messages: ChatMessage[];
+  /**
+   * Lines keyed by message id, for the page's messages that have expenses.
+   * Empty when the lines could not be read; callers load them on their own.
+   */
+  expensesByMessageId: Record<string, ExpenseRecord[]>;
+};
+
+export type GetHistoryPage = (
+  input: MessageHistoryInput,
+) => Promise<HistoryPage>;
 
 export type GetSince = (input: MessageSinceInput) => Promise<ChatMessage[]>;
 

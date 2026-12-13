@@ -297,6 +297,22 @@
   animation: chat-pulse 1s ease-in-out infinite alternate;
 }
 
+/* Lines still loading: the pill keeps its place, with no word in it yet. */
+.label[data-tone="loading"] .label__dot {
+  border-style: dashed;
+  background: transparent;
+}
+
+.label__blank {
+  display: inline-block;
+  width: 7ch;
+  height: 0.7em;
+  border-radius: var(--radius-sm);
+  background: var(--rule);
+  vertical-align: middle;
+  animation: chat-breathe 1.2s ease-in-out infinite alternate;
+}
+
 /* ── Ticket ─────────────────────────────────────────────────────────── */
 
 .ticket {
@@ -343,7 +359,8 @@
   outline-offset: -6px;
 }
 
-.ticket[data-tone="adding"] .ticket__paper {
+.ticket[data-tone="adding"] .ticket__paper,
+.ticket[data-tone="loading"] .ticket__paper {
   background: var(--paper);
 }
 
@@ -729,6 +746,7 @@
   .dots span,
   .ticket__ghost,
   .label[data-tone="pulse"] .label__dot,
+  .label__blank,
   .flood {
     animation: none;
   }
